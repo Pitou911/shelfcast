@@ -4,7 +4,7 @@ Forecasts how much of each product every store will sell over the next two weeks
 supplier-ready purchase orders: whole cases, costed, and capped so fresh food isn't ordered faster than it sells.
 
 Built with LightGBM, FastAPI and Streamlit. Kaggle public leaderboard: **RMSLE 0.406**.
-**[Live store app](https://pt-grocery-shelfcast.streamlit.app)** · **[API docs](https://shelfcast-api.onrender.com/docs)** · **[Case study](https://pitou911.github.io/shelfcast/showcase/)**
+**[Live store app](https://pt-grocery-shelfcast.streamlit.app)** · **[API docs](https://shelfcast-api.onrender.com/docs)** · **[Case study](https://pitou911.github.io/shelfcast/showcase/)** · **[Kaggle notebook](https://www.kaggle.com/code/kiritou/shelfcast-per-day-lightgbm-holidays-0-406)**
 *(Free hosting: the first visit after a quiet spell takes about a minute while the servers wake up.)*
 
 Three parts:
@@ -57,7 +57,7 @@ the leaderboard disagreed. The cause: on the first test day, products that had s
 have promotions, the model reacts to them, and RMSLE punishes "forecast 300, sold 0" very heavily. One test
 window isn't enough, so holidays were also checked on four windows (better RMSLE in all four).
 
-The full pipeline, with explanations, is in [`notebooks/shelfcast_kaggle.ipynb`](notebooks/shelfcast_kaggle.ipynb).
+The full pipeline, with explanations, is in [`notebooks/shelfcast_kaggle.ipynb`](notebooks/shelfcast_kaggle.ipynb), and runs publicly on Kaggle: [ShelfCast: per-day LightGBM + holidays](https://www.kaggle.com/code/kiritou/shelfcast-per-day-lightgbm-holidays-0-406).
 
 ## What the app does
 - **Orders per supplier.** Each supplier has its own delivery time and order schedule (the bakery delivers
