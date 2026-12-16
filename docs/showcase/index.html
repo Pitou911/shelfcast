@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShelfCast: demand forecasting and purchase orders for grocery stores</title>
+<meta name="description" content="Case study: a forecasting model, a public API and a store app that tells a grocery chain what to order, from whom, and what will spoil.">
+<style>
+  :root {
+    --ink: #111111; --grey: #5f5f66; --light: #8c8c94; --line: #e4e4e7; --paper: #fafaf9;
+    --green: #1d6b43; --green-soft: #eef6f0; --orange: #c2410c; --amber: #a16207;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; color: var(--ink); background: #fff; line-height: 1.6;
+         font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  a { color: var(--green); text-underline-offset: 3px; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; justify-content: space-between; align-items: center; height: 60px; }
+  .wordmark { font-weight: 700; letter-spacing: -.01em; color: var(--ink); text-decoration: none; }
+  nav a { color: var(--grey); text-decoration: none; margin-left: 22px; font-size: .92rem; }
+  nav a:hover { color: var(--ink); }
+
+  .hero { padding: 72px 0 40px; }
+  .eyebrow { font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; color: var(--green); font-weight: 600; margin: 0 0 14px; }
+  h1 { font-size: clamp(2rem, 4.6vw, 3.1rem); line-height: 1.12; letter-spacing: -.02em; margin: 0 0 18px; max-width: 820px; }
+  .lead { font-size: 1.2rem; color: var(--grey); max-width: 700px; margin: 0; }
+  .links { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn { display: inline-block; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--line); color: var(--ink);
+         text-decoration: none; font-size: .95rem; font-weight: 500; }
+  .btn.primary { background: var(--green); border-color: var(--green); color: #fff; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 40px 0 0; }
+  .stat { padding: 26px 24px 24px 0; }
+  .stat + .stat { padding-left: 24px; border-left: 1px solid var(--line); }
+  .stat b { display: block; font-size: 2.3rem; letter-spacing: -.02em; line-height: 1.1; }
+  .stat span { color: var(--grey); font-size: .95rem; }
+
+  section { padding: 64px 0 8px; }
+  h2 { font-size: 1.6rem; letter-spacing: -.01em; margin: 0 0 14px; }
+  h3 { font-size: 1.05rem; margin: 0 0 6px; }
+  p { margin: 0 0 14px; }
+  .muted { color: var(--grey); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+
+  figure { margin: 28px 0 0; }
+  figure img { width: 100%; display: block; border: 1px solid var(--line); border-radius: 10px; }
+  figcaption { color: var(--light); font-size: .88rem; margin-top: 10px; }
+
+  .flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; gap: 0; margin-top: 28px; }
+  .box { border: 1px solid var(--line); border-radius: 10px; padding: 18px; background: #fff; }
+  .box small { display: block; color: var(--light); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 6px; }
+  .box p { font-size: .93rem; color: var(--grey); margin: 0; }
+  .box code { font-family: var(--mono); font-size: .82rem; color: var(--ink); }
+  .arrow { align-self: center; color: var(--light); padding: 0 12px; font-size: 1.3rem; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: .95rem; }
+  th { text-align: left; font-weight: 600; color: var(--grey); font-size: .85rem; border-bottom: 1px solid var(--ink); padding: 8px 10px 8px 0; }
+  td { border-bottom: 1px solid var(--line); padding: 10px 10px 10px 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.best td { font-weight: 600; }
+
+  pre { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 18px; overflow-x: auto;
+        font: .84rem/1.55 var(--mono); margin: 18px 0 0; }
+  .k { color: var(--green); } .s { color: #7c4a03; } .c { color: var(--light); }
+
+  .client { display: grid; grid-template-columns: 260px 1fr; gap: 36px; align-items: start; }
+  .client img.logo { width: 240px; }
+  ul.feat { list-style: none; padding: 0; margin: 14px 0 0; }
+  ul.feat li { padding: 12px 0; border-top: 1px solid var(--line); }
+  ul.feat li:last-child { border-bottom: 1px solid var(--line); }
+  ul.feat b { display: block; }
+  ul.feat span { color: var(--grey); font-size: .95rem; }
+
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .tags span { font-size: .85rem; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; color: var(--grey); }
+
+  .note { background: var(--green-soft); border-radius: 10px; padding: 16px 18px; font-size: .93rem; color: #24452f; margin-top: 22px; }
+  footer { margin-top: 72px; border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--light); font-size: .88rem; }
+
+  @media (max-width: 760px) {
+    body { font-size: 16px; }
+    nav { display: none; }
+    .stats { grid-template-columns: 1fr; }
+    .stat + .stat { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+    .two, .client { grid-template-columns: 1fr; gap: 20px; }
+    .flow { grid-template-columns: 1fr; }
+    .arrow { transform: rotate(90deg); justify-self: center; padding: 6px 0; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="wordmark" href="#">ShelfCast</a>
+    <nav>
+      <a href="#problem">Problem</a>
+      <a href="#system">System</a>
+      <a href="#results">Results</a>
+      <a href="#api">API</a>
+      <a href="#client">Demo client</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <p class="eyebrow">Case study · Machine learning product</p>
+    <h1>Telling a grocery chain what to order, from whom, and what will spoil.</h1>
+    <p class="lead">ShelfCast forecasts every product's daily sales in every store, then turns the forecast into
+      supplier-ready purchase orders: whole cases, priced, and capped so fresh food isn't ordered faster than it sells.</p>
+    <div class="links">
+      <a class="btn primary" href="https://github.com/Pitou911/shelfcast">Source code on GitHub</a>
+      <a class="btn" href="#api">API documentation</a>
+      <a class="btn" href="#client">See the store app</a>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b>39%</b><span>less forecast error than repeating last week's sales, on 14 days the model never saw</span></div>
+      <div class="stat"><b>0.406</b><span>RMSLE on Kaggle's Store Sales leaderboard, 1,782 store × product series</span></div>
+      <div class="stat"><b>3 parts</b><span>a forecasting model, a free public API, and a branded store app built on it</span></div>
+    </div>
+  </div>
+
+  <section id="problem">
+    <div class="two">
+      <div>
+        <h2>The problem</h2>
+        <p>Small grocery chains reorder by feel, or by copying last week's numbers. Every mistake costs money in one of two ways.</p>
+      </div>
+      <div>
+        <ul class="feat" style="margin-top:0">
+          <li><b>Order too little</b><span>Empty shelves. The sale is lost and the customer tries another shop.</span></li>
+          <li><b>Order too much</b><span>Cash sits on the shelf, and bread, dairy and produce go in the bin.</span></li>
+          <li><b>Do it by hand</b><span>Hundreds of products × several stores × different suppliers, every day.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="system">
+    <h2>The system</h2>
+    <p class="muted">Three separate pieces, so the model can serve any number of stores and apps.</p>
+    <div class="flow">
+      <div class="box"><small>1 · Model</small><h3>Forecasting</h3>
+        <p>LightGBM learns weekday rhythm, paydays, promotions, holidays and trend. Features are leak-free: a unit test proves no future sales are used.</p></div>
+      <div class="arrow">→</div>
+      <div class="box"><small>2 · Public API</small><h3>FastAPI service</h3>
+        <p>Each business trains a model on its own history, then asks for forecasts and orders. <code>POST /v1/models</code></p></div>
+      <div class="arrow">→</div>
+      <div class="box"><small>3 · Store app</small><h3>Daily orders</h3>
+        <p>The store's staff see what to order per supplier, download purchase orders, and get spoilage warnings.</p></div>
+    </div>
+  </section>
+
+  <section id="results">
+    <h2>Results</h2>
+    <p class="muted">Trained on Kaggle's Favorita data (54 stores in Ecuador, 33 product families, 1.7M rows). Scored on the final 14 days, held out from training (2–15 Aug 2017).</p>
+    <table>
+      <thead><tr><th>Method</th><th class="num">Error (WAPE)</th><th class="num">RMSLE</th></tr></thead>
+      <tbody>
+        <tr><td>Repeat last week's sales</td><td class="num">23.2%</td><td class="num">0.601</td></tr>
+        <tr><td>Average of the last 28 days</td><td class="num">21.6%</td><td class="num">0.504</td></tr>
+        <tr class="best"><td>ShelfCast</td><td class="num">14.1%</td><td class="num">0.402</td></tr>
+      </tbody>
+    </table>
+    <figure>
+      <img src="img/holdout_forecast.png" alt="Forecast against actual sales on the held-out days">
+      <figcaption>Forecast against actual sales on days the model had not seen.</figcaption>
+    </figure>
+
+    <div class="two" style="margin-top:40px">
+      <div>
+        <h3>Every change was tested on its own</h3>
+        <p class="muted">An ablation on the Kaggle leaderboard. The backtest said the zero rule hurt; the leaderboard disagreed. The cause: products unsold for two months get promotions on the first test day, and the model reacts to them.</p>
+      </div>
+      <table style="margin-top:0">
+        <thead><tr><th>Kaggle submission</th><th class="num">RMSLE</th></tr></thead>
+        <tbody>
+          <tr><td>One model for all 16 days</td><td class="num">0.427</td></tr>
+          <tr><td>Per-day models + holidays</td><td class="num">0.436</td></tr>
+          <tr class="best"><td>Per-day models + holidays + zero rule</td><td class="num">0.406</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="api">
+    <h2>A free, public API</h2>
+    <p class="muted">Any shop, app or spreadsheet script can use it. Models and the data they learned from are deleted after 24 hours. Uploads are size-limited and requests are rate-limited, so one user can't slow it down for everyone.</p>
+<pre><span class="c"># 1. Train on your own sales history (date, store, item, sales, promo)</span>
+<span class="k">POST</span> /v1/models
+{ <span class="s">"sales"</span>: [ { <span class="s">"date"</span>: <span class="s">"2026-11-30"</span>, <span class="s">"store"</span>: <span class="s">"Hillcrest"</span>, <span class="s">"item"</span>: <span class="s">"Laundry Soap"</span>, <span class="s">"sales"</span>: 6 }, ... ] }
+
+→ { <span class="s">"model_id"</span>: <span class="s">"7afc2d679ca7"</span>, <span class="s">"series"</span>: 45, <span class="s">"days"</span>: 200,
+    <span class="s">"backtest"</span>: { <span class="s">"shelfcast"</span>: { <span class="s">"WAPE"</span>: 0.144 }, <span class="s">"same_as_last_week"</span>: { <span class="s">"WAPE"</span>: 0.207 } } }
+
+<span class="c"># 2. Ask what to order today, with stock, products and suppliers</span>
+<span class="k">POST</span> /v1/models/7afc2d679ca7/orders
+
+→ { <span class="s">"store"</span>: <span class="s">"Hillcrest"</span>, <span class="s">"item"</span>: <span class="s">"Laundry Soap"</span>, <span class="s">"supplier"</span>: <span class="s">"Central Wholesale"</span>,
+    <span class="s">"status"</span>: <span class="s">"order_now"</span>, <span class="s">"order_cases"</span>: 4, <span class="s">"order_units"</span>: 32, <span class="s">"order_cost"</span>: 76.80 }</pre>
+    <p class="muted" style="margin-top:12px;font-size:.9rem">Real request and response from the running API. Interactive documentation is generated at <code>/docs</code>.</p>
+  </section>
+
+  <section id="client">
+    <h2>Demo deployment: PT Grocery Store</h2>
+    <div class="client">
+      <div><img class="logo" src="img/pt_grocery_logo.svg" alt="PT Grocery Store logo"></div>
+      <div>
+        <p class="muted" style="margin:0">A three-store grocery chain (Downtown, Riverside, Hillcrest) with four suppliers, from a daily bakery to a weekly wholesaler. Its app runs entirely on the public API and holds no model of its own.</p>
+      </div>
+    </div>
+    <figure>
+      <img src="img/store_app.png" alt="PT Grocery Store ordering screen">
+      <figcaption>The morning ordering screen: what to order from each supplier, in whole cases, with costs and purchase-order numbers.</figcaption>
+    </figure>
+    <ul class="feat" style="margin-top:32px">
+      <li><b>One order per supplier</b><span>Each supplier's own delivery time and order schedule, and its own purchase-order file.</span></li>
+      <li><b>Whole cases, with costs</b><span>Quantities round up to the supplier's case size and are priced per line, per supplier and in total.</span></li>
+      <li><b>Shelf-life cap and spoilage warnings</b><span>Fresh products are never ordered beyond what will sell before they go off, and at-risk stock is flagged with its value.</span></li>
+      <li><b>Transfers between stores</b><span>"Move 36 bread rolls from Downtown to Riverside" when one store has too much and another is about to order.</span></li>
+    </ul>
+    <p class="note">PT Grocery Store is a demo client created to show the product working end to end. Its sales history is generated. The forecasting accuracy above was measured on real retail data from Kaggle.</p>
+  </section>
+
+  <section>
+    <h2>Built with</h2>
+    <div class="tags">
+      <span>Python</span><span>LightGBM</span><span>pandas</span><span>FastAPI</span><span>Streamlit</span>
+      <span>Plotly</span><span>pytest</span><span>Docker</span><span>Hugging Face Spaces</span>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">ShelfCast · <a href="https://github.com/Pitou911/shelfcast">github.com/Pitou911/shelfcast</a></div>
+</footer>
+
+</body>
+</html>

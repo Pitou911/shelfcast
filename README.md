@@ -3,10 +3,16 @@
 Forecasts how much of each product every store will sell over the next two weeks, then turns that into
 supplier-ready purchase orders: whole cases, costed, and capped so fresh food isn't ordered faster than it sells.
 
-Built with LightGBM, pandas and Streamlit. Kaggle public leaderboard: **RMSLE 0.406**.
+Built with LightGBM, FastAPI and Streamlit. Kaggle public leaderboard: **RMSLE 0.406**.
+Case study page: [`docs/showcase/index.html`](docs/showcase/index.html).
 
-![ShelfCast app](docs/app.png)
-*The app running for "Corner Basket Grocers", a fictional 3-store demo client.*
+Three parts:
+1. **Model**: leak-free features and LightGBM, measured honestly against simple baselines.
+2. **Public API** (FastAPI): any business trains a model on its own sales history, then asks for forecasts and orders.
+3. **Store app** (Streamlit): the daily ordering screen for a demo client, PT Grocery Store, running on the API.
+
+![PT Grocery Store app](docs/app.png)
+*The ordering screen for PT Grocery Store, a demo client (its sales history is generated).*
 
 ## The problem
 Small grocery chains usually reorder by gut feeling or by copying last week's numbers. That leads to:
@@ -63,6 +69,36 @@ The full pipeline, with explanations, is in [`notebooks/shelfcast_kaggle.ipynb`]
   and another is about to order.
 - **Editable products, suppliers and stock counts**, plus CSV upload with column mapping for your own sales data.
 
+## The API
+```bash
+pip install -e ".[api]"
+uvicorn shelfcast.api:app --reload        # interactive docs at http://localhost:8000/docs
+```
+
+| Endpoint | What it does |
+|---|---|
+| `POST /v1/models` | Train on your sales history (`date, store, item, sales[, promo]`); returns a `model_id` and an honest backtest |
+| `POST /v1/models/{id}/forecast` | Daily forecast per store and product, with each product's typical error |
+| `POST /v1/models/{id}/orders` | Stock, products and suppliers in; orders in whole cases with costs, spoilage and transfers out |
+| `DELETE /v1/models/{id}` | Delete the model and its data straight away (otherwise after 24 hours) |
+| `GET /v1/demo` | A ready-made example business to try the endpoints with |
+
+Because it's free and public it protects itself: an upload size limit, a per-IP rate limit, at most two
+trainings at a time, and a cap on models kept in memory. From Python, use the client:
+```python
+from shelfcast.client import ShelfCastClient
+api = ShelfCastClient("http://localhost:8000")
+info = api.train(sales)                                   # a DataFrame
+plan, transfers, summary = api.orders(info["model_id"], stock, products, suppliers)
+```
+To run the store app on the API instead of a local model, set `SHELFCAST_API_URL` before starting it.
+
+### Deploying for free
+- **API → Hugging Face Spaces:** create a Docker Space and upload the two files in `deploy/huggingface/`.
+  It installs the package from this repo and serves the API on the Space's URL.
+- **Store app → Streamlit Community Cloud:** deploy `app/streamlit_app.py` from this repo and add the secret
+  `SHELFCAST_API_URL = "https://<your-space>.hf.space"`.
+
 ## How it works
 ```
 sales CSV ─► standardize ─► features ─► LightGBM ─► daily forecast ─► reorder policy ─► supplier orders
@@ -118,16 +154,21 @@ src/shelfcast/
   inventory.py    reorder point, safety stock and order quantity
   catalog.py      supplier schedules, case sizes, costs, shelf-life cap, spoilage, transfers
   metrics.py      RMSLE, WAPE, bias
-  sample_data.py  the fictional "Corner Basket Grocers" demo data
+  api.py          the public FastAPI service
+  client.py       Python client for the API (used by the store app)
+  sample_data.py  the PT Grocery Store demo client: products, suppliers, generated sales
 scripts/          download_data.py, train.py, make_submission.py
 notebooks/        Kaggle notebook (public score 0.406)
-app/              Streamlit web app
-tests/            unit tests, including the data-leakage test and the ordering rules
+app/              Streamlit store app and PT Grocery Store logo
+deploy/           Hugging Face Space files for the API
+docs/showcase/    case study page
+tests/            unit tests (data leakage, ordering rules) and end-to-end API tests
 ```
 
 ## Roadmap
 - [x] Holiday and event features
 - [x] Supplier orders in whole cases, costs, shelf-life cap and spoilage warnings
+- [x] Public API with a Python client
 - [ ] Probabilistic forecasts (quantile regression) in place of the normal-error assumption
 - [ ] Multi-window backtesting for every change, not just holidays
 - [ ] Apply store-to-store transfers to the orders automatically

@@ -4,9 +4,13 @@
 """
 from __future__ import annotations
 
+import base64
+import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
+import httpx
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -16,20 +20,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from shelfcast import Forecaster, standardize  # noqa: E402
 from shelfcast.catalog import (complete_products, complete_suppliers, horizon_for,  # noqa: E402
                                plan_orders, suggest_transfers)
+from shelfcast.client import ShelfCastClient, ShelfCastError  # noqa: E402
 from shelfcast.inventory import z_score  # noqa: E402
-from shelfcast.sample_data import BUSINESS, make_sample_sales, sample_products, sample_suppliers  # noqa: E402
+from shelfcast.sample_data import (BUSINESS, PO_PREFIX, make_sample_sales, sample_products,  # noqa: E402
+                                   sample_suppliers)
 
 INK, GREY, LIGHT, LINE, URGENT, SOON = "#111111", "#71717a", "#a1a1aa", "#e4e4e7", "#c2410c", "#a16207"
 FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
 
-st.set_page_config(page_title="ShelfCast", layout="wide")
+ASSETS = Path(__file__).resolve().parent / "assets"
+st.set_page_config(page_title=f"{BUSINESS} · Inventory", page_icon=str(ASSETS / "pt_grocery_icon.png"), layout="wide")
 st.markdown(f"""
 <style>
 html, body, .stApp, .stMarkdown, button, input, textarea, select {{ font-family: {FONT}; }}
 header[data-testid="stHeader"], footer, #MainMenu {{ display: none; }}
 .block-container {{ padding-top: 1.5rem; padding-bottom: 3rem; max-width: 1100px; }}
 h1 {{ font-size: 1.25rem !important; font-weight: 700 !important; padding: 0 !important; margin: 0 !important; }}
-.client {{ color: {GREY}; font-size: .9rem; margin: 0; }}
+.brand img {{ height: 44px; display: block; }}
+.byline {{ color: {GREY}; font-size: .85rem; margin: .35rem 0 0; }}
 .summary {{ font-size: 1.15rem; margin: .25rem 0 0; }}
 .summary b {{ color: {URGENT}; }}
 .summary.ok b {{ color: {INK}; }}
@@ -78,12 +86,42 @@ def sample_data() -> pd.DataFrame:
     return standardize(make_sample_sales())
 
 
+# Two ways to run: with SHELFCAST_API_URL set, the app is a pure client of the ShelfCast API and holds no
+# model; without it, it trains locally (handy for development and for running without internet).
+API_URL = os.getenv("SHELFCAST_API_URL", "").strip()
+
+
 @st.cache_resource(show_spinner=False)
 def train(df: pd.DataFrame, horizon: int):
-    model = Forecaster(horizon=horizon)
-    bt = model.backtest(df)
-    model.fit(df)
-    return model, bt, model.predict(df)
+    """Returns (model, backtest, forecast) with the same shapes in both modes."""
+    if not API_URL:
+        model = Forecaster(horizon=horizon)
+        bt = model.backtest(df)
+        model.fit(df)
+        bt["importance_total"] = bt["importance"].sum()
+        return model, bt, model.predict(df)
+
+    api = ShelfCastClient(API_URL)
+    info = api.train(df, horizon)
+    fc = api.forecast(info["model_id"])
+    names = {"shelfcast": "LightGBM", "same_as_last_week": "Seasonal naive", "average_28_days": "28-day average"}
+    bt = {"scores": {names[k]: v for k, v in info["backtest"].items()},
+          "importance": pd.Series(info["importance"]), "importance_total": 1.0,  # already shares of the total
+          "cutoff": pd.Timestamp(info["backtest_cutoff"])}
+    errors = fc.drop_duplicates(["store", "item"])[["store", "item", "error_std"]]
+    model = SimpleNamespace(model_id=info["model_id"], residual_std=errors.rename(columns={"error_std": "residual_std"}))
+    return model, bt, fc.drop(columns="error_std")
+
+
+def make_plan(model, forecast, stock, products, suppliers, service) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Orders and store-to-store transfers, computed here or by the API."""
+    if not API_URL:
+        plan = plan_orders(forecast, stock, model.residual_std, products, suppliers, service)
+        return plan, suggest_transfers(plan)
+    plan, moves, _ = ShelfCastClient(API_URL).orders(model.model_id, stock, products, suppliers, service)
+    plan["reorder_now"] = plan["status"].eq("order_now")
+    plan["capped"] = plan["capped"].astype(bool)
+    return plan, moves
 
 
 def editable(name: str, default: pd.DataFrame) -> tuple[pd.DataFrame, str]:
@@ -114,15 +152,19 @@ def full_height(rows: int, max_rows: int = 60) -> int:
 
 # ---------------- header: name, client, data source ----------------
 left, right = st.columns([4, 1.4], vertical_alignment="center")
-left.title("ShelfCast")
 source = right.segmented_control("Data", ["Demo data", "Upload CSV"], default="Demo data",
                                  label_visibility="collapsed") or "Demo data"
 
 df = None
 if source == "Demo data":
-    left.markdown(f'<p class="client">{BUSINESS} · 3 stores · fictional demo client</p>', unsafe_allow_html=True)
+    # The client's own brand on top, as in a white-label product; ShelfCast stays in the byline
+    logo = base64.b64encode((ASSETS / "pt_grocery_logo.svg").read_bytes()).decode()
+    left.markdown(f'<div class="brand"><img src="data:image/svg+xml;base64,{logo}" alt="{BUSINESS}"></div>'
+                  f'<p class="byline">Inventory planning · Downtown, Riverside, Hillcrest · powered by ShelfCast{" API" if API_URL else ""}</p>',
+                  unsafe_allow_html=True)
     df = sample_data()
 else:
+    left.title("ShelfCast")
     st.markdown("---")
     upload = st.file_uploader("Daily sales: one row per day, store and product", type="csv")
     template = make_sample_sales(days=7)[["date", "store", "item", "sales", "promo"]]
@@ -179,9 +221,18 @@ if days < 3 * horizon + 60:
     st.stop()
 
 with st.spinner("Training on your sales history..."):
-    model, bt, forecast = train(df, horizon)
-
-plan = plan_orders(forecast, stock, model.residual_std, products, suppliers, service)  # urgent first
+    try:
+        model, bt, forecast = train(df, horizon)
+        plan, moves = make_plan(model, forecast, stock, products, suppliers, service)  # urgent first
+    except ShelfCastError as e:
+        if e.status == 404:  # the API deletes models after a day: train a fresh one
+            train.clear()
+            st.rerun()
+        st.error(f"The ShelfCast API returned an error: {e.message}")
+        st.stop()
+    except httpx.HTTPError as e:  # API down, asleep too long, or no internet
+        st.error(f"Could not reach the ShelfCast API at {API_URL}: {e}")
+        st.stop()
 now = plan[plan["reorder_now"]]
 order = plan[plan["order_units"] > 0]
 risk = plan[plan["at_risk_units"] > 0]
@@ -205,15 +256,25 @@ info.markdown(f'<p class="sub">Sales data up to {df["date"].max():%d %b %Y}'
               f'{" (generated demo data)" if demo else ""}.</p>', unsafe_allow_html=True)
 
 
+order_date = df["date"].max() + pd.Timedelta(days=1)  # orders are placed the morning after the last sales day
+po_prefix = PO_PREFIX if demo else "PO"
+po_numbers = {sup: f"{po_prefix}-{order_date:%Y%m%d}-{i:02d}" for i, sup in enumerate(suppliers["supplier"], 1)}
+
+
 def purchase_order(rows: pd.DataFrame) -> str:
-    return (rows[["supplier", "store", "item", "order_cases", "case_size", "order_units", "unit_cost", "order_cost"]]
-            .rename(columns={"supplier": "Supplier", "store": "Store", "item": "Product", "order_cases": "Cases",
+    """Purchase order lines a supplier can read: PO number, date, who it's for and what to deliver where."""
+    po = rows.assign(po=rows["supplier"].map(po_numbers), date=f"{order_date:%Y-%m-%d}",
+                     buyer=BUSINESS if demo else "")
+    return (po[["po", "date", "buyer", "supplier", "store", "item", "order_cases", "case_size", "order_units",
+                "unit_cost", "order_cost"]]
+            .rename(columns={"po": "PO number", "date": "Order date", "buyer": "Buyer", "supplier": "Supplier",
+                             "store": "Deliver to", "item": "Product", "order_cases": "Cases",
                              "case_size": "Units per case", "order_units": "Units", "unit_cost": "Unit cost",
                              "order_cost": "Cost"})
             .to_csv(index=False))
 
 
-button.download_button("Download all orders", purchase_order(order), "purchase_orders.csv",
+button.download_button("Download all orders", purchase_order(order), f"{po_prefix}_orders_{order_date:%Y%m%d}.csv",
                        type="primary", width="stretch")
 
 tab_orders, tab_spoil, tab_forecast, tab_accuracy, tab_setup = st.tabs(
@@ -257,8 +318,8 @@ with tab_orders:
                            "Cost": money}, na_rep="–"))
         st.dataframe(styled, hide_index=True, width="stretch", height=full_height(len(view)))
         if len(to_order):
-            st.download_button(f"Purchase order for {sup}", purchase_order(to_order),
-                               f"PO_{sup.replace(' ', '_').replace('.', '')}.csv", key=f"po_{sup}")
+            st.download_button(f"Purchase order {po_numbers[sup]}", purchase_order(to_order),
+                               f"{po_numbers[sup]}_{sup.replace(' ', '_').replace('.', '')}.csv", key=f"po_{sup}")
 
     st.caption("Quantities cover the supplier's delivery time plus the days until the next order, with a safety "
                f"margin for a {service:.0%} chance of not running out, rounded up to whole cases. Fresh products "
@@ -288,7 +349,6 @@ with tab_spoil:
                      .map(lambda v: f"color:{SOON};font-weight:600", subset=["Likely to spoil"]),
                      hide_index=True, width="stretch", height=full_height(len(view)))
 
-        moves = suggest_transfers(plan)
         if len(moves):
             st.markdown("**Move stock between stores instead of ordering more**")
             for m in moves.itertuples():
@@ -344,7 +404,7 @@ with tab_accuracy:
 
     st.markdown("**What the forecast relies on most**")
     imp = bt["importance"].head(8)
-    imp = (imp / bt["importance"].sum()).rename(index=nice_feature)[::-1]
+    imp = (imp / bt["importance_total"]).rename(index=nice_feature)[::-1]
     bars = go.Figure(go.Bar(x=imp.values, y=imp.index, orientation="h", marker_color=INK,
                             hovertemplate="%{y}: %{x:.0%}<extra></extra>"))
     bars.update_xaxes(tickformat=".0%")

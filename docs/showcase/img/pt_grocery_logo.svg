@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 64" width="300" height="64">
+  <rect width="64" height="64" rx="14" fill="#1d6b43"/>
+  <path d="M21 30 C21 19 43 19 43 30" stroke="#ffffff" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M41 9 C49 7 54 12 51 19 C44 21 40 16 41 9 Z" fill="#a3d977"/>
+  <path d="M12 30 H52 L47.2 50.2 Q46.5 53 43.6 53 H20.4 Q17.5 53 16.8 50.2 Z" fill="#ffffff"/>
+  <path d="M26 36.5 V47 M32 36.5 V47 M38 36.5 V47" stroke="#1d6b43" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="34" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="28" font-weight="700" fill="#14321f">PT Grocery</text>
+  <text x="81" y="55" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="3.6" fill="#1d6b43">STORE · FRESH DAILY</text>
+</svg>

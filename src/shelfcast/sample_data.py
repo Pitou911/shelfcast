@@ -1,14 +1,16 @@
-"""A fictional grocery chain, "Corner Basket Grocers", for demos and tests (no Kaggle account needed).
+"""Demo client "PT Grocery Store", for demos and tests (no Kaggle account needed).
 
-Three stores, fifteen products, four suppliers. Sales are generated with weekly, yearly and
-payday patterns plus promotions, so the model has something realistic to learn.
+The business and its branding are made up, and so are the sales. Three stores, fifteen products,
+four suppliers. Sales are generated with weekly, yearly and payday patterns plus promotions, so the
+model has something realistic to learn.
 """
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-BUSINESS = "Corner Basket Grocers"
+BUSINESS = "PT Grocery Store"
+PO_PREFIX = "PTG"  # purchase order numbers look like PTG-20261201-01
 
 STORES = {"Downtown": 1.4, "Riverside": 1.0, "Hillcrest": 0.7}  # store: size (sales multiplier)
 
