@@ -94,7 +94,8 @@ plan, transfers, summary = api.orders(info["model_id"], stock, products, supplie
 To run the store app on the API instead of a local model, set `SHELFCAST_API_URL` before starting it.
 
 ### Deploying for free
-- **API → Hugging Face Spaces:** create a Docker Space and upload the two files in `deploy/huggingface/`.
+- **API → Hugging Face Spaces:** create a Gradio Space (free) and upload the three files in
+  `deploy/huggingface-gradio/`, keeping the Space's own README; or a Docker Space with `deploy/huggingface/`.
   It installs the package from this repo and serves the API on the Space's URL.
 - **Store app → Streamlit Community Cloud:** deploy `app/streamlit_app.py` from this repo and add the secret
   `SHELFCAST_API_URL = "https://<your-space>.hf.space"`.

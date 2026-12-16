@@ -1,0 +1,1 @@
+shelfcast[api] @ git+https://github.com/Pitou911/shelfcast.git
