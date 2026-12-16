@@ -1,0 +1,46 @@
+store,item,on_hand
+Downtown,Bananas (kg),635
+Downtown,Bottled Water 1.5L,1203
+Downtown,Bread Rolls (6),350
+Downtown,Cheese 500g,45
+Downtown,Coffee 200g,38
+Downtown,Cooking Oil 1L,223
+Downtown,Eggs (12),57
+Downtown,Laundry Soap,53
+Downtown,Lettuce,211
+Downtown,Milk 1L,478
+Downtown,Pasta 500g,128
+Downtown,Rice 5kg,72
+Downtown,Tomatoes (kg),142
+Downtown,White Bread,352
+Downtown,Yogurt 500g,161
+Hillcrest,Bananas (kg),294
+Hillcrest,Bottled Water 1.5L,711
+Hillcrest,Bread Rolls (6),166
+Hillcrest,Cheese 500g,46
+Hillcrest,Coffee 200g,64
+Hillcrest,Cooking Oil 1L,42
+Hillcrest,Eggs (12),66
+Hillcrest,Laundry Soap,17
+Hillcrest,Lettuce,18
+Hillcrest,Milk 1L,93
+Hillcrest,Pasta 500g,74
+Hillcrest,Rice 5kg,51
+Hillcrest,Tomatoes (kg),191
+Hillcrest,White Bread,208
+Hillcrest,Yogurt 500g,120
+Riverside,Bananas (kg),277
+Riverside,Bottled Water 1.5L,275
+Riverside,Bread Rolls (6),37
+Riverside,Cheese 500g,33
+Riverside,Coffee 200g,67
+Riverside,Cooking Oil 1L,68
+Riverside,Eggs (12),144
+Riverside,Laundry Soap,8
+Riverside,Lettuce,186
+Riverside,Milk 1L,225
+Riverside,Pasta 500g,105
+Riverside,Rice 5kg,102
+Riverside,Tomatoes (kg),170
+Riverside,White Bread,374
+Riverside,Yogurt 500g,208

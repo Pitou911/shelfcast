@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import os
 import sys
 from pathlib import Path
@@ -23,7 +24,7 @@ from shelfcast.catalog import (complete_products, complete_suppliers, horizon_fo
 from shelfcast.client import ShelfCastClient, ShelfCastError  # noqa: E402
 from shelfcast.inventory import z_score  # noqa: E402
 from shelfcast.sample_data import (BUSINESS, PO_PREFIX, make_sample_sales, sample_products,  # noqa: E402
-                                   sample_suppliers)
+                                   sample_stock, sample_suppliers)
 
 INK, GREY, LIGHT, LINE, URGENT, SOON = "#111111", "#71717a", "#a1a1aa", "#e4e4e7", "#c2410c", "#a16207"
 FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
@@ -124,6 +125,34 @@ def make_plan(model, forecast, stock, products, suppliers, service) -> tuple[pd.
     return plan, moves
 
 
+@st.cache_data(show_spinner=False)
+def example_files() -> dict[str, pd.DataFrame]:
+    """The demo shop as the four files the upload screen accepts (same as scripts/make_demo_csvs.py)."""
+    sales = make_sample_sales()
+    return {"sales.csv": sales.assign(date=sales["date"].dt.strftime("%Y-%m-%d")),
+            "stock.csv": sample_stock(sales), "products.csv": sample_products(),
+            "suppliers.csv": sample_suppliers()}
+
+
+def read_optional(upload, required: list[str], label: str) -> pd.DataFrame | None:
+    """Read an optional CSV and check it has the columns we need; show a clear error if not."""
+    if upload is None:
+        return None
+    try:
+        df = pd.read_csv(upload)
+    except Exception as e:
+        st.error(f"Could not read the {label} file: {e}")
+        return None
+    missing = [c for c in required if c not in df.columns]
+    if missing:
+        st.error(f"The {label} file needs the columns {required}. Missing: {missing}.")
+        return None
+    for c in ["store", "item", "supplier"]:
+        if c in df.columns:
+            df[c] = df[c].astype(str)
+    return df
+
+
 def editable(name: str, default: pd.DataFrame) -> tuple[pd.DataFrame, str]:
     """A table the user edits further down the page. Returns its current values, including
     edits made on the previous run, and the key to give the data_editor that shows it."""
@@ -166,9 +195,19 @@ if source == "Demo data":
 else:
     left.title("ShelfCast")
     st.markdown("---")
-    upload = st.file_uploader("Daily sales: one row per day, store and product", type="csv")
-    template = make_sample_sales(days=7)[["date", "store", "item", "sales", "promo"]]
-    st.download_button("Example file", template.to_csv(index=False), "shelfcast_example.csv")
+    upload = st.file_uploader("1. Sales history (required): one row per day, store and product", type="csv")
+    o1, o2, o3 = st.columns(3)
+    up_stock = o1.file_uploader("2. Stock on hand (optional)", type="csv",
+                                help="store, item, on_hand. Without it, orders wait until you enter stock counts.")
+    up_products = o2.file_uploader("3. Products (optional)", type="csv",
+                                   help="item, category, supplier, unit_cost, price, case_size, shelf_life")
+    up_suppliers = o3.file_uploader("4. Suppliers (optional)", type="csv",
+                                    help="supplier, lead_time, order_every")
+    with st.expander("Example files: a complete test shop to download and upload"):
+        st.caption("The PT Grocery Store demo as four CSV files. Download them, then upload them above.")
+        e = st.columns(4)
+        for col, (name, frame) in zip(e, example_files().items()):
+            col.download_button(name, frame.to_csv(index=False), name, width="stretch")
     if upload is not None:
         raw = pd.read_csv(upload)
         cols = list(raw.columns)
@@ -192,22 +231,32 @@ if df is None:
     st.stop()
 
 # ---------------- the shop's own tables: products, suppliers, stock ----------------
-# Each set of data gets its own copies, so switching between demo and upload keeps both.
-data_id = abs(hash(tuple(df[["store", "item"]].drop_duplicates().itertuples(index=False))))
-items = sorted(df["item"].unique())
+# Each set of data (and each set of uploaded files) gets its own copies, so switching keeps both.
 demo = source == "Demo data"
-products, products_key = editable(f"products_{data_id}",
-                                  complete_products(sample_products() if demo else None, items))
+pairs = df[["store", "item"]].drop_duplicates().reset_index(drop=True)
+items = sorted(df["item"].unique())
+if demo:
+    stock_in, products_in, suppliers_in = sample_stock(df), sample_products(), sample_suppliers()
+    files_id = "demo"
+else:
+    stock_in = read_optional(up_stock, ["store", "item", "on_hand"], "stock")
+    products_in = read_optional(up_products, ["item"], "products")
+    suppliers_in = read_optional(up_suppliers, ["supplier", "lead_time", "order_every"], "suppliers")
+    files_id = hashlib.md5(b"".join(f.getvalue() for f in (up_stock, up_products, up_suppliers) if f)).hexdigest()[:8]
+data_id = f"{abs(hash(tuple(pairs.itertuples(index=False))))}_{files_id}"
+
+products, products_key = editable(f"products_{data_id}", complete_products(products_in, items))
 suppliers, suppliers_key = editable(f"suppliers_{data_id}",
-                                    complete_suppliers(sample_suppliers() if demo else None,
-                                                       products["supplier"].unique()))
+                                    complete_suppliers(suppliers_in, products["supplier"].unique()))
 suppliers = complete_suppliers(suppliers, products["supplier"].unique())  # a product may name a new supplier
 
-# Placeholder stock of 1-8 days of average sales, so the demo shows a realistic mix
-avg = (df[df["date"] > df["date"].max() - pd.Timedelta(days=28)]
-       .groupby(["store", "item"])["sales"].mean().reset_index(name="avg"))
-avg["on_hand"] = (avg.pop("avg") * np.random.default_rng(7).uniform(1, 8, len(avg))).round()
-stock, stock_key = editable(f"stock_{data_id}", avg)
+# Stock is never invented for uploaded data: products without a count stay empty ("Count stock")
+stock_default = pairs.merge(stock_in[["store", "item", "on_hand"]] if stock_in is not None
+                            else pd.DataFrame(columns=["store", "item", "on_hand"]), on=["store", "item"], how="left")
+stock_default["on_hand"] = pd.to_numeric(stock_default["on_hand"], errors="coerce")
+stock, stock_key = editable(f"stock_{data_id}", stock_default)
+stock["on_hand"] = pd.to_numeric(stock["on_hand"], errors="coerce")
+counted = stock.dropna(subset=["on_hand"])
 
 # ---------------- forecast + plan ----------------
 s1, _ = st.columns([1, 3])
@@ -223,7 +272,7 @@ if days < 3 * horizon + 60:
 with st.spinner("Training on your sales history..."):
     try:
         model, bt, forecast = train(df, horizon)
-        plan, moves = make_plan(model, forecast, stock, products, suppliers, service)  # urgent first
+        plan, _ = make_plan(model, forecast, counted, products, suppliers, service)  # urgent first
     except ShelfCastError as e:
         if e.status == 404:  # the API deletes models after a day: train a fresh one
             train.clear()
@@ -233,8 +282,18 @@ with st.spinner("Training on your sales history..."):
     except httpx.HTTPError as e:  # API down, asleep too long, or no internet
         st.error(f"Could not reach the ShelfCast API at {API_URL}: {e}")
         st.stop()
+# Products with no stock count get no order: they're listed as "Count stock" instead
+plan = plan.merge(counted[["store", "item"]].assign(stock_known=True), on=["store", "item"], how="left")
+plan["stock_known"] = plan["stock_known"].eq(True)
+unknown = ~plan["stock_known"]
+plan.loc[unknown, ["order_cases", "order_units", "order_cost", "at_risk_units", "at_risk_value"]] = 0.0
+plan.loc[unknown, "reorder_now"] = False
+plan.loc[unknown, "capped"] = False
+plan.loc[unknown, ["on_hand", "days_of_cover"]] = np.nan
+moves = suggest_transfers(plan)
 now = plan[plan["reorder_now"]]
 order = plan[plan["order_units"] > 0]
+to_count = plan[unknown]
 risk = plan[plan["at_risk_units"] > 0]
 has_costs = plan["unit_cost"].notna().any()
 
@@ -252,6 +311,10 @@ if len(risk):
     value = f"{money(risk['at_risk_value'].sum())} of fresh stock" if has_costs else "Fresh stock"
     info.markdown(f'<p class="warn">{value} ({risk["at_risk_units"].sum():,.0f} units) is likely to spoil '
                   f'before it sells. See Spoilage.</p>', unsafe_allow_html=True)
+if len(to_count):
+    info.markdown(f'<p class="warn">{len(to_count)} of {len(plan)} products have no stock count, so they get no '
+                  f'order yet. Upload a stock file or fill in "Edit stock counts" under Orders.</p>',
+                  unsafe_allow_html=True)
 info.markdown(f'<p class="sub">Sales data up to {df["date"].max():%d %b %Y}'
               f'{" (generated demo data)" if demo else ""}.</p>', unsafe_allow_html=True)
 
@@ -282,12 +345,15 @@ tab_orders, tab_spoil, tab_forecast, tab_accuracy, tab_setup = st.tabs(
 
 # ---------------- orders, one block per supplier ----------------
 with tab_orders:
-    show = st.segmented_control("Show", [f"Needs ordering ({len(order)})", f"All products ({len(plan)})"],
-                                default=f"Needs ordering ({len(order)})", label_visibility="collapsed")
-    rows = plan if show is not None and show.startswith("All") else order
+    first = f"Needs ordering ({len(order)})" if len(order) or not len(to_count) else f"Needs a stock count ({len(to_count)})"
+    options = [f"Needs ordering ({len(order)})"] + ([f"Needs a stock count ({len(to_count)})"] if len(to_count) else []) \
+        + [f"All products ({len(plan)})"]
+    show = st.segmented_control("Show", options, default=first, label_visibility="collapsed") or options[0]
+    rows = plan if show.startswith("All") else to_count if show.startswith("Needs a stock") else order
     if rows.empty:
         st.write("Nothing to order right now.")
-    colour = {"Order now": f"color:{URGENT};font-weight:600", "Order soon": f"color:{SOON}", "OK": f"color:{GREY}"}
+    colour = {"Order now": f"color:{URGENT};font-weight:600", "Order soon": f"color:{SOON}", "OK": f"color:{GREY}",
+              "Count stock": f"color:{SOON};font-style:italic"}
 
     for sup in suppliers["supplier"]:
         g = rows[rows["supplier"] == sup]
@@ -300,7 +366,8 @@ with tab_orders:
                     f'ordered every {day_word(info_sup["order_every"])} · {len(to_order)} line{"" if len(to_order) == 1 else "s"}, '
                     f'{to_order["order_cases"].sum():,.0f} cases{total}</span></p>', unsafe_allow_html=True)
         view = pd.DataFrame({
-            "Status": np.where(g["reorder_now"], "Order now", np.where(g["order_units"] > 0, "Order soon", "OK")),
+            "Status": np.where(~g["stock_known"], "Count stock", np.where(g["reorder_now"], "Order now",
+                               np.where(g["order_units"] > 0, "Order soon", "OK"))),
             "Store": g["store"], "Product": g["item"], "In stock": g["on_hand"],
             "Days left": g["days_of_cover"].replace(np.inf, np.nan),
             "Cases": g["order_cases"], "Units": g["order_units"], "Cost": g["order_cost"],

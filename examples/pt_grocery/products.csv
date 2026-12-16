@@ -1,0 +1,16 @@
+item,category,supplier,unit_cost,price,case_size,shelf_life
+Bananas (kg),Produce,Fresh Farms Co.,0.45,0.89,18,5
+Tomatoes (kg),Produce,Fresh Farms Co.,0.8,1.59,10,6
+Lettuce,Produce,Fresh Farms Co.,0.55,1.29,12,4
+Milk 1L,Dairy,Valley Dairy,0.7,1.15,12,7
+Yogurt 500g,Dairy,Valley Dairy,0.95,1.79,12,14
+Eggs (12),Dairy,Valley Dairy,1.6,2.79,15,21
+Cheese 500g,Dairy,Valley Dairy,2.9,4.99,6,30
+White Bread,Bakery,Sunrise Bakery,0.85,1.69,10,3
+Bread Rolls (6),Bakery,Sunrise Bakery,0.7,1.29,12,2
+Rice 5kg,Pantry,Central Wholesale,3.2,5.49,4,
+Cooking Oil 1L,Pantry,Central Wholesale,1.6,2.79,12,
+Pasta 500g,Pantry,Central Wholesale,0.55,0.99,20,
+Bottled Water 1.5L,Drinks,Central Wholesale,0.25,0.6,12,
+Coffee 200g,Drinks,Central Wholesale,2.8,4.79,12,
+Laundry Soap,Household,Central Wholesale,2.4,3.99,8,

@@ -74,3 +74,12 @@ def make_sample_sales(days: int = 730, end: str = "2026-11-30", seed: int = 42) 
             rows.append(pd.DataFrame({"date": dates, "store": store, "item": item, "sales": sales, "promo": promo}))
 
     return pd.concat(rows, ignore_index=True)
+
+
+def sample_stock(sales: pd.DataFrame, seed: int = 7) -> pd.DataFrame:
+    """Stock on hand at the end of the sales history: between 1 and 8 days of each product's
+    recent average sales, so the demo shows a realistic mix of urgent, soon and fine products."""
+    recent = sales[sales["date"] > sales["date"].max() - pd.Timedelta(days=28)]
+    out = recent.groupby(["store", "item"])["sales"].mean().reset_index(name="avg")
+    out["on_hand"] = (out.pop("avg") * np.random.default_rng(seed).uniform(1, 8, len(out))).round()
+    return out

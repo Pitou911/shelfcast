@@ -147,6 +147,11 @@ python scripts/make_submission.py            # Kaggle submission.csv (about 20-3
 Any CSV with daily sales works: `date, store, item, sales[, promo]`. Upload it in the app (you can map your
 own column names), or run `python scripts/train.py --data path/to/sales.csv`.
 
+Add a stock count (`store, item, on_hand`) to get orders: the app never invents stock for uploaded data.
+Product details (case size, cost, shelf life) and supplier delivery times are optional extra files.
+[`examples/pt_grocery/`](examples/) has all four files for a complete test shop, with each column explained
+in [`examples/README.md`](examples/README.md).
+
 ## Project structure
 ```
 src/shelfcast/
