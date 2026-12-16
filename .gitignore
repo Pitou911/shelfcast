@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Data and models are downloaded or regenerated, not committed
+data/
+models/
+*.joblib
+
+# Never commit credentials
+kaggle.json
+.env
+
+submission*.csv
+
+# Local editor and assistant settings
+.claude/
+.vscode/
