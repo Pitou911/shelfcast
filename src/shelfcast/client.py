@@ -1,7 +1,7 @@
 """Python client for the ShelfCast API: DataFrames in, DataFrames out.
 
     from shelfcast.client import ShelfCastClient
-    api = ShelfCastClient("https://your-space.hf.space")
+    api = ShelfCastClient("https://shelfcast-api.onrender.com")
     info = api.train(sales)                       # sales: date, store, item, sales[, promo]
     forecast = api.forecast(info["model_id"])
     plan, transfers, summary = api.orders(info["model_id"], stock, products, suppliers)

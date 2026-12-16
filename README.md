@@ -4,7 +4,8 @@ Forecasts how much of each product every store will sell over the next two weeks
 supplier-ready purchase orders: whole cases, costed, and capped so fresh food isn't ordered faster than it sells.
 
 Built with LightGBM, FastAPI and Streamlit. Kaggle public leaderboard: **RMSLE 0.406**.
-Case study page: [`docs/showcase/index.html`](docs/showcase/index.html).
+**[Live store app](https://pt-grocery-shelfcast.streamlit.app)** · **[API docs](https://shelfcast-api.onrender.com/docs)** · **[Case study](https://pitou911.github.io/shelfcast/showcase/)**
+*(Free hosting: the first visit after a quiet spell takes about a minute while the servers wake up.)*
 
 Three parts:
 1. **Model**: leak-free features and LightGBM, measured honestly against simple baselines.
@@ -94,11 +95,12 @@ plan, transfers, summary = api.orders(info["model_id"], stock, products, supplie
 To run the store app on the API instead of a local model, set `SHELFCAST_API_URL` before starting it.
 
 ### Deploying for free
-- **API → Hugging Face Spaces:** create a Gradio Space (free) and upload the three files in
-  `deploy/huggingface-gradio/`, keeping the Space's own README; or a Docker Space with `deploy/huggingface/`.
-  It installs the package from this repo and serves the API on the Space's URL.
-- **Store app → Streamlit Community Cloud:** deploy `app/streamlit_app.py` from this repo and add the secret
-  `SHELFCAST_API_URL = "https://<your-space>.hf.space"`.
+- **API → Render** (free web service, from this repo): build command `pip install ".[api]"`, start command
+  `uvicorn shelfcast.api:app --host 0.0.0.0 --port $PORT`, environment variables `PYTHON_VERSION=3.12.7`,
+  `SHELFCAST_TRAINING_SLOTS=1`, `SHELFCAST_MAX_ROWS=100000` (the free plan has 512 MB of memory).
+  Live at [shelfcast-api.onrender.com](https://shelfcast-api.onrender.com/docs). `deploy/huggingface/` has a Dockerfile for container hosts.
+- **Store app → Streamlit Community Cloud:** deploy `app/streamlit_app.py` from this repo with the secret
+  `SHELFCAST_API_URL = "https://shelfcast-api.onrender.com"`. Live at [pt-grocery-shelfcast.streamlit.app](https://pt-grocery-shelfcast.streamlit.app).
 
 ## How it works
 ```
@@ -161,7 +163,7 @@ src/shelfcast/
 scripts/          download_data.py, train.py, make_submission.py
 notebooks/        Kaggle notebook (public score 0.406)
 app/              Streamlit store app and PT Grocery Store logo
-deploy/           Hugging Face Space files for the API
+deploy/           Dockerfile for hosting the API in a container
 docs/showcase/    case study page
 tests/            unit tests (data leakage, ordering rules) and end-to-end API tests
 ```

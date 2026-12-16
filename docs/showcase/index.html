@@ -114,8 +114,8 @@
       supplier-ready purchase orders: whole cases, priced, and capped so fresh food isn't ordered faster than it sells.</p>
     <div class="links">
       <a class="btn primary" href="https://github.com/Pitou911/shelfcast">Source code on GitHub</a>
-      <a class="btn" href="#api">API documentation</a>
-      <a class="btn" href="#client">See the store app</a>
+      <a class="btn" href="https://pt-grocery-shelfcast.streamlit.app">Live store app</a>
+      <a class="btn" href="https://shelfcast-api.onrender.com/docs">API documentation</a>
     </div>
 
     <div class="stats">
@@ -203,7 +203,7 @@
 
 → { <span class="s">"store"</span>: <span class="s">"Hillcrest"</span>, <span class="s">"item"</span>: <span class="s">"Laundry Soap"</span>, <span class="s">"supplier"</span>: <span class="s">"Central Wholesale"</span>,
     <span class="s">"status"</span>: <span class="s">"order_now"</span>, <span class="s">"order_cases"</span>: 4, <span class="s">"order_units"</span>: 32, <span class="s">"order_cost"</span>: 76.80 }</pre>
-    <p class="muted" style="margin-top:12px;font-size:.9rem">Real request and response from the running API. Interactive documentation is generated at <code>/docs</code>.</p>
+    <p class="muted" style="margin-top:12px;font-size:.9rem">Real request and response from the running API. Try it yourself: <a href="https://shelfcast-api.onrender.com/docs">interactive documentation</a>.</p>
   </section>
 
   <section id="client">
@@ -214,6 +214,7 @@
         <p class="muted" style="margin:0">A three-store grocery chain (Downtown, Riverside, Hillcrest) with four suppliers, from a daily bakery to a weekly wholesaler. Its app runs entirely on the public API and holds no model of its own.</p>
       </div>
     </div>
+    <p style="margin-top:18px"><a class="btn primary" href="https://pt-grocery-shelfcast.streamlit.app">Open the live PT Grocery Store app</a></p>
     <figure>
       <img src="img/store_app.png" alt="PT Grocery Store ordering screen">
       <figcaption>The morning ordering screen: what to order from each supplier, in whole cases, with costs and purchase-order numbers.</figcaption>
@@ -231,13 +232,13 @@
     <h2>Built with</h2>
     <div class="tags">
       <span>Python</span><span>LightGBM</span><span>pandas</span><span>FastAPI</span><span>Streamlit</span>
-      <span>Plotly</span><span>pytest</span><span>Docker</span><span>Hugging Face Spaces</span>
+      <span>Plotly</span><span>pytest</span><span>Render</span><span>Streamlit Cloud</span>
     </div>
   </section>
 </main>
 
 <footer>
-  <div class="wrap">ShelfCast · <a href="https://github.com/Pitou911/shelfcast">github.com/Pitou911/shelfcast</a></div>
+  <div class="wrap">ShelfCast · <a href="https://github.com/Pitou911/shelfcast">GitHub</a> · <a href="https://pt-grocery-shelfcast.streamlit.app">Live app</a> · <a href="https://shelfcast-api.onrender.com/docs">API</a> · Free hosting: the first visit may take a minute to wake up.</div>
 </footer>
 
 </body>
