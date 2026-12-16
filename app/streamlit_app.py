@@ -18,6 +18,10 @@ import plotly.graph_objects as go
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+# Streamlit Cloud keeps imported modules in memory between code updates: drop old copies of our own
+# package so a push that changes src/ is always picked up
+for _name in [m for m in sys.modules if m == "shelfcast" or m.startswith("shelfcast.")]:
+    del sys.modules[_name]
 from shelfcast import Forecaster, standardize  # noqa: E402
 from shelfcast.catalog import (complete_products, complete_suppliers, horizon_for,  # noqa: E402
                                plan_orders, suggest_transfers)
